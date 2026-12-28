@@ -130,21 +130,30 @@ const talk=document.getElementById('talk'),big=document.getElementById('big');
 for(const d of[talk,big])d.addEventListener('click',e=>{if(e.target===d||e.target.closest('.shut'))d.close()});
 document.getElementById('copy').addEventListener('click',async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText('constanzamasi02@gmail.com');b.textContent='Copied'}catch{b.textContent='Select it above to copy'}setTimeout(()=>b.textContent='Copy my email',2200)});
 let z=1;
-function zoom(to){const fit=Math.min(vp.clientWidth/W,vp.clientHeight/H);to=Math.max(fit,Math.min(1.4,to));
-  const cx=(vp.scrollLeft+vp.clientWidth/2)/z,cy=(vp.scrollTop+vp.clientHeight/2)/z;z=to;
-  world.style.transform=`scale(${z})`;const sz=world.parentElement.style;sz.width=W*z+'px';sz.height=H*z+'px';
+const board=vp.parentElement,fits=()=>Math.min(vp.clientWidth/W,(vp.clientHeight-(board.classList.contains('idle')?150:0))/H)*.97;
+const size=to=>{z=to;world.style.transform=`scale(${z})`;const sz=world.parentElement.style;sz.width=W*z+'px';sz.height=H*z+'px'};
+function zoom(to){const fit=fits(),mid=(s,c,all)=>all*z<=c?all/2:(s+c/2)/z,cx=mid(vp.scrollLeft,vp.clientWidth,W),cy=mid(vp.scrollTop,vp.clientHeight,H);
+  size(Math.max(fit,Math.min(1.4,to)));board.classList.toggle('whole',z<=fit*1.001);
   vp.scrollLeft=cx*z-vp.clientWidth/2;vp.scrollTop=cy*z-vp.clientHeight/2}
 document.querySelector('.zoom').addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.z;if(k==='ps'||k==='ads'){seen();const a=k==='ps'?N.ps:N.ads0,up=k==='ps'?44:0,h=a.offsetHeight+up,room=vp.clientHeight-86;zoom(Math.min(1,(vp.clientWidth-32)/a.offsetWidth,(room-16)/h));vp.scrollTo((a.offsetLeft+a.offsetWidth/2)*z-vp.clientWidth/2,(a.offsetTop-up+h/2)*z-room/2-8)}else if(k){seen();zoom(k==='all'?0:k==='in'?z*1.3:z/1.3)}});
-/* The board starts dimmed and swaying, and stays where it was when someone takes it */
-const seen=()=>{const c=vp.parentElement;if(!c.classList.contains('idle'))return;const dx=new DOMMatrix(getComputedStyle(world.parentElement).translate==='none'?'':`translate(${getComputedStyle(world.parentElement).translate.split(' ')[0]})`).m41;c.classList.remove('idle');vp.scrollLeft-=dx};
-let grab=null,moved=false;
-vp.addEventListener('pointerdown',e=>{seen();moved=false;if(e.pointerType==='mouse'&&e.button===0)grab={x:e.clientX,y:e.clientY,l:vp.scrollLeft,t:vp.scrollTop}});
-addEventListener('pointermove',e=>{if(!grab)return;const dx=e.clientX-grab.x,dy=e.clientY-grab.y;if(!moved&&Math.hypot(dx,dy)<5)return;moved=true;seen();vp.classList.add('grabbing');vp.scrollLeft=grab.l-dx;vp.scrollTop=grab.t-dy});
-addEventListener('pointerup',()=>{grab=null;vp.classList.remove('grabbing')});
-vp.addEventListener('click',e=>{if(moved){e.preventDefault();e.stopPropagation();moved=false}},true);
-vp.addEventListener('keydown',e=>{const m={ArrowLeft:[-90,0],ArrowRight:[90,0],ArrowUp:[0,-90],ArrowDown:[0,90]}[e.key];if(m){e.preventDefault();seen();vp.scrollBy(...m)}});
+/* The board starts complete. Taking it brings that point closer, and the same gesture keeps dragging */
+const seen=()=>board.classList.remove('idle');
+let grab=null,moved=false,diving=false;const at={x:0,y:0};
+const anchor=()=>{grab={x:at.x,y:at.y,l:vp.scrollLeft,t:vp.scrollTop}};
+const dive=(x,y)=>{if(diving)return;let b=world.getBoundingClientRect();const wx=Math.max(0,Math.min(W,(x-b.left)/z)),wy=Math.max(0,Math.min(H,(y-b.top)/z)),from=z,to=vp.clientWidth<900?.62:.72;
+  at.x=x;at.y=y;seen();board.classList.remove('whole');moved=diving=true;let t0;
+  const f=t=>{t0??=t;const p=still?1:Math.min(1,(t-t0)/480);b=vp.getBoundingClientRect();size(from+(to-from)*p*p*(3-2*p));vp.scrollLeft=wx*z-(at.x-b.left);vp.scrollTop=wy*z-(at.y-b.top);
+    if(p<1)return requestAnimationFrame(f);diving=false;if(grab)anchor()};requestAnimationFrame(f)};
+vp.addEventListener('pointerdown',e=>{moved=false;const mouse=e.pointerType==='mouse';at.x=e.clientX;at.y=e.clientY;
+  if(mouse?e.button===0:board.classList.contains('whole'))anchor();if(mouse&&e.button===0&&board.classList.contains('idle'))dive(e.clientX,e.clientY)});
+addEventListener('pointermove',e=>{if(!grab)return;at.x=e.clientX;at.y=e.clientY;const dx=at.x-grab.x,dy=at.y-grab.y;if(diving||!moved&&Math.hypot(dx,dy)<6)return;
+  vp.classList.add('grabbing');if(board.classList.contains('whole'))return dive(at.x,at.y);moved=true;vp.scrollLeft=grab.l-dx;vp.scrollTop=grab.t-dy});
+for(const n of['pointerup','pointercancel'])addEventListener(n,()=>{grab=null;vp.classList.remove('grabbing');setTimeout(()=>moved=false)});
+vp.addEventListener('click',e=>{const idle=board.classList.contains('idle');if(idle)dive(e.clientX,e.clientY);if(moved||idle){e.preventDefault();e.stopPropagation();moved=false}},true);
+vp.addEventListener('keydown',e=>{const m={ArrowLeft:[-90,0],ArrowRight:[90,0],ArrowUp:[0,-90],ArrowDown:[0,90]}[e.key];if(!m)return;e.preventDefault();
+  if(board.classList.contains('whole')){const b=vp.getBoundingClientRect();dive(b.left+b.width/2,b.top+b.height/2);moved=false}else vp.scrollBy(...m)});
 render();document.fonts&&document.fonts.ready.then(()=>{wire();/* the fallback title font is taller */
   document.documentElement.classList.toggle('tall',![...document.fonts].some(f=>f.family.includes('astronef')&&f.status==='loaded'))});
-if(vp.clientWidth<900)vp.scrollTo(40,390);else{zoom(.72);vp.scrollTo(0,60)}
+zoom(0);new ResizeObserver(()=>{if(board.classList.contains('whole'))zoom(0)}).observe(vp);
 /* Depth on the cover: number, piece and text move at different speeds */
 if(!still&&matchMedia('(hover:hover)').matches)for(const h of document.querySelectorAll('.half'))h.addEventListener('pointermove',e=>{const r=h.getBoundingClientRect();h.style.setProperty('--mx',((e.clientX-r.left)/r.width-.5).toFixed(3));h.style.setProperty('--my',((e.clientY-r.top)/r.height-.5).toFixed(3))});
